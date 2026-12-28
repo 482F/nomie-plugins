@@ -1,0 +1,8 @@
+{
+  "name": "f482.bookmark",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "core": "core.js",
+  "ui": "ui.js",
+  "style": "ui.css"
+}

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
  * 曲の一覧。ダブルクリックで鳴らす。プレイリストなら、行を引きずって並べ替え、中クリックで外す。
- * ファイルかフォルダを落とすと取り込む。行のメニューから、曲の情報を直す・ほかのプレイリストに足す・外す・曲を消す
+ * ファイルかフォルダを落とすと取り込む。行のメニューから、曲の情報を直す・ほかのプレイリストに足す・外す・曲を消す。
+ * この端末に無い曲は、雲の印を押すか、メニューから取得する (頼んだ曲は、メニューから取得をやめられる)
  */
 import { UiButton, UiIcon, UiMenu, UiRating } from '@nomie/ui-api'
 import { mdiCloudDownloadOutline, mdiDotsVertical, mdiPlay } from '@mdi/js'
 import { ref } from 'vue'
 import type { Playlist } from './definition.ts'
+import { isPending } from './fetching.ts'
 import { formatTime } from './lyrics.ts'
 import { player } from './player.ts'
 import type { Row } from './use-music.ts'
@@ -29,6 +31,7 @@ const emit = defineEmits<{
   addTo: [playlistId: string, trackId: string]
   removeTrack: [trackId: string]
   fetch: [trackId: string]
+  cancelFetch: [trackId: string]
   drop: [transfer: DataTransfer]
 }>()
 
@@ -153,12 +156,17 @@ function onAuxClick(event: MouseEvent, row: Row) {
         class="music-tracks__fetch"
         :title="fetchLabel(row)"
       >
-        <UiIcon
+        <UiButton
           v-if="row.fetch?.status === 'notRequested'"
-          :path="mdiCloudDownloadOutline"
+          icon
           size="S"
-          :label="fetchLabel(row)"
-        />
+          variant="borderless"
+          class="music-tracks__fetch-button"
+          aria-label="この端末に取得する"
+          @click="emit('fetch', row.track.id)"
+        >
+          <UiIcon :path="mdiCloudDownloadOutline" size="S" />
+        </UiButton>
         <template v-else>{{ fetchLabel(row) }}</template>
       </span>
       <span class="music-tracks__length">{{
@@ -193,6 +201,12 @@ function onAuxClick(event: MouseEvent, row: Row) {
               variant="borderless"
               @click="(close(), emit('fetch', row.track.id))"
               >この端末に取得する</UiButton
+            >
+            <UiButton
+              v-if="isPending(row.fetch?.status)"
+              variant="borderless"
+              @click="(close(), emit('cancelFetch', row.track.id))"
+              >取得をやめる</UiButton
             >
             <UiButton
               variant="borderless"

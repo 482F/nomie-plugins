@@ -7,6 +7,7 @@ import {
   type Playlist,
   type PlaylistItem,
 } from './definition.ts'
+import { firstStored, splitForFetch } from './fetching.ts'
 import {
   collectDropped,
   importFiles,
@@ -217,23 +218,35 @@ export function useMusic() {
     { immediate: true }
   )
 
+  /**
+   * 行を押して鳴らす。手元に無い曲は、この端末に取ることを頼んでから、取れたところで鳴らす
+   * (押した曲は使う人が選んだので、飛ばさない。次へ進むときは、手元に無い曲を飛ばす)
+   */
   function playRow(row: Row) {
+    notice.value = null
+    if (!isStored(row.track.id)) {
+      void fetchTracks([row.track.id])
+    }
     player.setQueue(listId.value, visibleRows.value)
     void player.play(row, blobs.value)
   }
+  /** 再生の釦。止めた曲の続きか、手元にある最初の曲から。手元に 1 曲も無ければ鳴らさずに知らせる */
   function start() {
+    notice.value = null
     if (player.state.current !== null) {
       void player.resume()
       return
     }
-    // 手元にある最初の曲から (無ければ先頭の曲を、取ってから鳴らす)
-    const first =
-      visibleRows.value.find(({ track }) => isStored(track.id)) ??
-      visibleRows.value[0]
+    const first = firstStored(visibleRows.value, isStored)
     if (first) {
       playRow(first)
+    } else if (visibleRows.value.length > 0) {
+      notice.value =
+        'この端末に取得した曲がありません。曲かリストを選んで取得してください'
     }
   }
+  /** 鳴らせないことなどの知らせ (無ければ null) */
+  const notice = ref<string | null>(null)
 
   // プレイリスト
   const music = () => plugins.value.music
@@ -310,18 +323,38 @@ export function useMusic() {
     )
   }
 
+  const statusOf = (trackId: string) => fetchStates.value.get(trackId)?.status
   /**
-   * 曲の中身をこの端末に取る (選んで取る・リストの曲を全部取る)。頼んだことは file プラグインの端末の部分が持ち、
+   * 曲の中身をこの端末に取る (曲ごと・リストごと)。頼んだことは file プラグインの端末の部分が持ち (アプリを閉じると忘れる)、
    * 取れたら一覧の印が変わる。頼んで取るので、従量制の回線でも取る
    */
   async function fetchTracks(trackIds: readonly string[]) {
-    const wanted = [...new Set(trackIds)].filter((id) => !isStored(id))
-    if (wanted.length > 0) {
-      await plugins.value.file.device.fetch(wanted.map(blobOf), {
+    const { toFetch } = splitForFetch(trackIds, statusOf)
+    if (toFetch.length > 0) {
+      await plugins.value.file.device.fetch(toFetch.map(blobOf), {
         allowMetered: true,
       })
     }
   }
+  /** 頼んで、まだ取れていない曲を、取るのをやめる (取れたところまでは残る) */
+  async function cancelTracks(trackIds: readonly string[]) {
+    const { pending } = splitForFetch(trackIds, statusOf)
+    if (pending.length > 0) {
+      await plugins.value.file.device.cancel(pending.map(blobOf))
+    }
+  }
+  /** 開いているリストのすべての曲 (検索で絞る前) */
+  const listTrackIds = () => rows.value.map(({ track }) => track.id)
+  /** 開いているリスト (検索で絞る前) で、頼んで、まだ取れていない曲の数 */
+  const pendingInList = computed(
+    () => splitForFetch(listTrackIds(), statusOf).pending.length
+  )
+  /** 開いているリスト (検索で絞る前) で、手元に無く、頼んでもいない曲の数 */
+  const unfetchedInList = computed(
+    () => splitForFetch(listTrackIds(), statusOf).toFetch.length
+  )
+  const fetchList = () => fetchTracks(listTrackIds())
+  const cancelList = () => cancelTracks(listTrackIds())
   /** 開いているリスト (検索で絞った行) の、手元に無い曲の数 */
   const missing = computed(
     () => visibleRows.value.filter(({ track }) => !isStored(track.id)).length
@@ -420,6 +453,12 @@ export function useMusic() {
     shuffle,
     rate,
     fetchTracks,
+    cancelTracks,
+    fetchList,
+    cancelList,
+    pendingInList,
+    unfetchedInList,
+    notice,
     missing,
     importing,
     lastImport,

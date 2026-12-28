@@ -163,6 +163,25 @@ function onKeydown(event: KeyboardEvent) {
             <template #menu="{ close }">
               <div class="music__menu">
                 <UiButton
+                  v-if="music.unfetchedInList.value > 0"
+                  variant="borderless"
+                  class="music__fetch-list"
+                  @click="(close(), music.fetchList())"
+                  >{{
+                    currentPlaylist ? 'このプレイリスト' : 'すべての曲'
+                  }}をこの端末に取得する ({{
+                    music.unfetchedInList.value
+                  }}
+                  曲)</UiButton
+                >
+                <UiButton
+                  v-if="music.pendingInList.value > 0"
+                  variant="borderless"
+                  class="music__cancel-list"
+                  @click="(close(), music.cancelList())"
+                  >取得をやめる ({{ music.pendingInList.value }} 曲)</UiButton
+                >
+                <UiButton
                   v-if="currentPlaylist"
                   variant="borderless"
                   @click="(close(), (renaming = currentPlaylist.name))"
@@ -228,7 +247,7 @@ function onKeydown(event: KeyboardEvent) {
         <div v-if="music.missing.value > 0" class="music__fetch">
           <span
             >この端末に無い曲が {{ music.missing.value }} 曲あります
-            (次へ進むときは飛ばします)</span
+            (再生するときは飛ばします)</span
           >
           <UiButton
             size="S"
@@ -241,6 +260,9 @@ function onKeydown(event: KeyboardEvent) {
             >全部取得する</UiButton
           >
         </div>
+        <p v-if="music.notice.value" class="music__status" role="status">
+          {{ music.notice.value }}
+        </p>
         <p v-if="music.importing.value" class="music__status" role="status">
           取り込み中 {{ music.importing.value.done }} /
           {{ music.importing.value.total }}
@@ -271,6 +293,7 @@ function onKeydown(event: KeyboardEvent) {
           @add-to="music.addToPlaylist"
           @remove-track="music.removeTrack"
           @fetch="(id) => music.fetchTracks([id])"
+          @cancel-fetch="(id) => music.cancelTracks([id])"
           @drop="music.importTransfer"
         />
       </section>

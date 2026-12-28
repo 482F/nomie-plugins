@@ -1,0 +1,25 @@
+{
+  // nomie と同じ設定に揃える (nomie のソースと test の helper を、下の paths でそのまま型検査する)
+  "extends": "../../../nomie/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "emitDeclarationOnly": false,
+    "declarationDir": null,
+    "tsBuildInfoFile": null,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    // vue と vue-router は、nomie のソースもこのリポジトリのものを型に使う (2 つの実体の型が混ざらないように。vitest の dedupe と同じ)
+    "paths": {
+      "vue": ["./node_modules/vue"],
+      "vue-router": ["./node_modules/vue-router"],
+      "@nomie/plugin-api": ["../../../nomie/client-core/src/plugin-api.ts"],
+      "@nomie/ui-api": ["../../../nomie/client-web/src/ui/plugin-api.ts"],
+      "@nomie/client-core/*": ["../../../nomie/client-core/src/*"],
+      "@nomie-test/*": ["../../../nomie/test/src/helper/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "test/**/*.ts", "*.config.ts"]
+}

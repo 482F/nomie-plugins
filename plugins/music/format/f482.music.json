@@ -1,0 +1,210 @@
+{
+  "bodies": {
+    "addTrack": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "album": { "kind": "string" },
+          "albumArtist": { "kind": "string" },
+          "artist": { "kind": "string" },
+          "discNo": { "kind": "nullable", "of": { "kind": "integer" } },
+          "duration": { "kind": "integer" },
+          "fileId": { "kind": "string" },
+          "genre": { "kind": "string" },
+          "lyrics": { "kind": "string" },
+          "title": { "kind": "string" },
+          "trackId": { "kind": "string" },
+          "trackNo": { "kind": "nullable", "of": { "kind": "integer" } },
+          "year": { "kind": "nullable", "of": { "kind": "integer" } }
+        }
+      }
+    },
+    "editText": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "field": {
+            "kind": "literal",
+            "values": [
+              "album",
+              "albumArtist",
+              "artist",
+              "genre",
+              "lyrics",
+              "title"
+            ]
+          },
+          "trackId": { "kind": "string" },
+          "value": { "kind": "string" }
+        }
+      }
+    },
+    "editNumber": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "field": {
+            "kind": "literal",
+            "values": ["discNo", "trackNo", "year"]
+          },
+          "trackId": { "kind": "string" },
+          "value": { "kind": "nullable", "of": { "kind": "integer" } }
+        }
+      }
+    },
+    "removeTrack": {
+      "1": { "kind": "object", "entries": { "trackId": { "kind": "string" } } }
+    },
+    "rate": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "rating": { "kind": "integer" },
+          "trackId": { "kind": "string" }
+        }
+      }
+    },
+    "createPlaylist": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "name": { "kind": "string" },
+          "playlistId": { "kind": "string" },
+          "position": { "kind": "string" }
+        }
+      }
+    },
+    "editPlaylist": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "hidden": { "kind": "nullable", "of": { "kind": "boolean" } },
+          "name": { "kind": "nullable", "of": { "kind": "string" } },
+          "playlistId": { "kind": "string" },
+          "position": { "kind": "nullable", "of": { "kind": "string" } }
+        }
+      }
+    },
+    "removePlaylist": {
+      "1": {
+        "kind": "object",
+        "entries": { "playlistId": { "kind": "string" } }
+      }
+    },
+    "addItems": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "items": {
+            "kind": "array",
+            "of": {
+              "kind": "object",
+              "entries": {
+                "itemId": { "kind": "string" },
+                "position": { "kind": "string" },
+                "trackId": { "kind": "string" }
+              }
+            }
+          },
+          "playlistId": { "kind": "string" }
+        }
+      }
+    },
+    "moveItems": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "items": {
+            "kind": "array",
+            "of": {
+              "kind": "object",
+              "entries": {
+                "itemId": { "kind": "string" },
+                "position": { "kind": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "removeItems": {
+      "1": {
+        "kind": "object",
+        "entries": {
+          "itemIds": { "kind": "array", "of": { "kind": "string" } }
+        }
+      }
+    }
+  },
+  "tables": {
+    "f482__tracks": {
+      "types": {
+        "added_at": "integer",
+        "album": "string",
+        "album_artist": "string",
+        "artist": "string",
+        "disc_no": "integer",
+        "duration": "integer",
+        "file_id": "string",
+        "genre": "string",
+        "id": "string",
+        "lyrics": "string",
+        "removed": "boolean",
+        "title": "string",
+        "track_no": "integer",
+        "year": "integer"
+      },
+      "sql": [
+        "CREATE TABLE \"t\"(\"added_at\" INTEGER NOT NULL,\"album\" TEXT NOT NULL,\"album_artist\" TEXT NOT NULL,\"artist\" TEXT NOT NULL,\"disc_no\" INTEGER,\"duration\" INTEGER NOT NULL,\"file_id\" TEXT NOT NULL,\"genre\" TEXT NOT NULL,\"id\" TEXT PRIMARY KEY NOT NULL,\"lyrics\" TEXT NOT NULL,\"removed\" INTEGER NOT NULL CHECK(\"removed\" IN(0,1)),\"title\" TEXT NOT NULL,\"track_no\" INTEGER,\"year\" INTEGER)STRICT"
+      ]
+    },
+    "f482__ratings": {
+      "types": {
+        "lamport": "integer",
+        "operation_id": "string",
+        "rating": "integer",
+        "track_id": "string",
+        "user": "string"
+      },
+      "sql": [
+        "CREATE TABLE \"t\"(\"lamport\" INTEGER NOT NULL,\"operation_id\" TEXT NOT NULL,\"rating\" INTEGER NOT NULL,\"track_id\" TEXT NOT NULL,\"user\" TEXT NOT NULL,PRIMARY KEY(\"track_id\",\"user\"),FOREIGN KEY(\"track_id\")REFERENCES \"f482__tracks\"(\"id\"))STRICT"
+      ]
+    },
+    "f482__playlists": {
+      "types": {
+        "hidden": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "string",
+        "removed": "boolean"
+      },
+      "sql": [
+        "CREATE TABLE \"t\"(\"hidden\" INTEGER NOT NULL CHECK(\"hidden\" IN(0,1)),\"id\" TEXT PRIMARY KEY NOT NULL,\"name\" TEXT NOT NULL,\"position\" TEXT NOT NULL,\"removed\" INTEGER NOT NULL CHECK(\"removed\" IN(0,1)))STRICT"
+      ]
+    },
+    "f482__items": {
+      "types": {
+        "id": "string",
+        "playlist_id": "string",
+        "position": "string",
+        "removed": "boolean",
+        "track_id": "string"
+      },
+      "sql": [
+        "CREATE TABLE \"t\"(\"id\" TEXT PRIMARY KEY NOT NULL,\"playlist_id\" TEXT NOT NULL,\"position\" TEXT NOT NULL,\"removed\" INTEGER NOT NULL CHECK(\"removed\" IN(0,1)),\"track_id\" TEXT NOT NULL,FOREIGN KEY(\"playlist_id\")REFERENCES \"f482__playlists\"(\"id\"),FOREIGN KEY(\"track_id\")REFERENCES \"f482__tracks\"(\"id\"))STRICT",
+        "CREATE INDEX \"t(playlist_id,position,id)\" ON \"t\"(\"playlist_id\",\"position\",\"id\")"
+      ]
+    },
+    "f482__versions": {
+      "types": {
+        "field": "string",
+        "lamport": "integer",
+        "operation_id": "string",
+        "record_id": "string"
+      },
+      "sql": [
+        "CREATE TABLE \"t\"(\"field\" TEXT NOT NULL,\"lamport\" INTEGER NOT NULL,\"operation_id\" TEXT NOT NULL,\"record_id\" TEXT NOT NULL,PRIMARY KEY(\"record_id\",\"field\"))STRICT"
+      ]
+    }
+  }
+}

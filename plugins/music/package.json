@@ -1,0 +1,29 @@
+{
+  "name": "nomie-plugin-music",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build --mode core && vite build --mode ui",
+    "test": "vitest run",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json",
+    "format": "prettier -w . > /dev/null",
+    "check": "r=0; pnpm run type-check || r=1; pnpm run test || r=1; exit $r"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@vitejs/plugin-vue": "^6.0.4",
+    "happy-dom": "^20.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12",
+    "vue": "~3.5.47",
+    "vue-router": "^4.6.5",
+    "vue-tsc": "^3.2.4"
+  },
+  "dependencies": {
+    "@mdi/js": "7.4.47",
+    "music-metadata": "13.6.2"
+  }
+}

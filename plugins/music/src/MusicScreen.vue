@@ -225,6 +225,22 @@ function onKeydown(event: KeyboardEvent) {
             >フォルダから取り込む</UiFolderPicker
           >
         </div>
+        <div v-if="music.missing.value > 0" class="music__fetch">
+          <span
+            >この端末に無い曲が {{ music.missing.value }} 曲あります
+            (次へ進むときは飛ばします)</span
+          >
+          <UiButton
+            size="S"
+            variant="secondary"
+            @click="
+              music.fetchTracks(
+                music.visibleRows.value.map(({ track }) => track.id)
+              )
+            "
+            >全部取得する</UiButton
+          >
+        </div>
         <p v-if="music.importing.value" class="music__status" role="status">
           取り込み中 {{ music.importing.value.done }} /
           {{ music.importing.value.total }}
@@ -254,6 +270,7 @@ function onKeydown(event: KeyboardEvent) {
           @edit="editTrack"
           @add-to="music.addToPlaylist"
           @remove-track="music.removeTrack"
+          @fetch="(id) => music.fetchTracks([id])"
           @drop="music.importTransfer"
         />
       </section>
@@ -366,6 +383,13 @@ function onKeydown(event: KeyboardEvent) {
 }
 .music__search > :first-child {
   flex: 1;
+}
+.music__fetch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+  opacity: 0.85;
 }
 .music__status {
   margin: 0;

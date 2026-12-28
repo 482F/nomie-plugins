@@ -4,7 +4,7 @@
  * ファイルかフォルダを落とすと取り込む。行のメニューから、曲の情報を直す・ほかのプレイリストに足す・外す・曲を消す
  */
 import { UiButton, UiIcon, UiMenu, UiRating } from '@nomie/ui-api'
-import { mdiDotsVertical, mdiPlay } from '@mdi/js'
+import { mdiCloudDownloadOutline, mdiDotsVertical, mdiPlay } from '@mdi/js'
 import { ref } from 'vue'
 import type { Playlist } from './definition.ts'
 import { formatTime } from './lyrics.ts'
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   edit: [trackId: string]
   addTo: [playlistId: string, trackId: string]
   removeTrack: [trackId: string]
+  fetch: [trackId: string]
   drop: [transfer: DataTransfer]
 }>()
 
@@ -68,6 +69,28 @@ function onDrop(event: DragEvent, index: number) {
   }
   dragging.value = null
 }
+/** 中身の状態の短い文言 (手元にあれば空) */
+function fetchLabel(row: Row): string {
+  const state = row.fetch
+  switch (state?.status) {
+    case undefined:
+    case 'stored':
+      return ''
+    case 'fetching':
+      return `取得中 ${state.size ? Math.floor((state.received / state.size) * 100) : 0}%`
+    case 'queued':
+      return '取得待ち'
+    case 'metered':
+      return '従量制のため待ち'
+    case 'noHolder':
+      return '渡せる端末がいない'
+    case 'storageFull':
+      return '容量が足りない'
+    case 'notRequested':
+      return '未取得'
+  }
+}
+
 function onAuxClick(event: MouseEvent, row: Row) {
   if (event.button === 1 && row.itemId && props.isPlaylist) {
     event.preventDefault()
@@ -125,6 +148,19 @@ function onAuxClick(event: MouseEvent, row: Row) {
           {{ row.track.artist }}</span
         >
       </span>
+      <span
+        v-if="fetchLabel(row)"
+        class="music-tracks__fetch"
+        :title="fetchLabel(row)"
+      >
+        <UiIcon
+          v-if="row.fetch?.status === 'notRequested'"
+          :path="mdiCloudDownloadOutline"
+          size="S"
+          :label="fetchLabel(row)"
+        />
+        <template v-else>{{ fetchLabel(row) }}</template>
+      </span>
       <span class="music-tracks__length">{{
         formatTime(row.track.duration / 1000)
       }}</span>
@@ -151,6 +187,12 @@ function onAuxClick(event: MouseEvent, row: Row) {
           <div class="music-tracks__menu">
             <UiButton variant="borderless" @click="(close(), emit('play', row))"
               >再生する</UiButton
+            >
+            <UiButton
+              v-if="row.fetch?.status === 'notRequested'"
+              variant="borderless"
+              @click="(close(), emit('fetch', row.track.id))"
+              >この端末に取得する</UiButton
             >
             <UiButton
               variant="borderless"
@@ -233,6 +275,14 @@ function onAuxClick(event: MouseEvent, row: Row) {
   margin-left: 0.5em;
   opacity: 0.6;
   font-size: 0.9em;
+}
+.music-tracks__fetch {
+  opacity: 0.7;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.music-tracks__row:has(.music-tracks__fetch) .music-tracks__title {
+  opacity: 0.6;
 }
 .music-tracks__length {
   opacity: 0.8;

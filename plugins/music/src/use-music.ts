@@ -1,6 +1,12 @@
 import { parseQuery, toSearchTree, type WatchState } from '@nomie/ui-api'
-import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import { maxRating, type Playlist, type PlaylistItem } from './definition.ts'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import {
+  blobOf,
+  maxRating,
+  trackIdOf,
+  type Playlist,
+  type PlaylistItem,
+} from './definition.ts'
 import {
   collectDropped,
   importFiles,
@@ -8,7 +14,7 @@ import {
   type DroppedFile,
   type ImportProgress,
 } from './import.ts'
-import { musicUi } from './music-ui.ts'
+import { musicUi, type Blobs } from './music-ui.ts'
 import { player, type QueueEntry } from './player.ts'
 import { positionBetween, positionsBetween } from './position.ts'
 import * as table from './table.ts'
@@ -17,8 +23,15 @@ import * as table from './table.ts'
  * 音楽の画面の振る舞い (部品は描いて、ここの関数を呼ぶだけ)
  */
 
+/** 曲の中身のこの端末での状態 (nomie の中身の口の状態。読めていなければ null) */
+export type FetchState = Awaited<ReturnType<Blobs['states']>>[number] | null
+
 /** 一覧の 1 行 (プレイリストの項目か、すべての曲の曲) */
-export type Row = QueueEntry & { itemId: string | null; rating: number }
+export type Row = QueueEntry & {
+  itemId: string | null
+  rating: number
+  fetch: FetchState
+}
 
 /** プレイリストを選ばない (すべての曲) ときのタブの ID */
 export const allTracks = ''
@@ -86,21 +99,71 @@ export function useMusic() {
         : null
   )
 
+  // 曲の中身のこの端末での状態。曲の一覧が変わったら読み直し、中身の口の changed で変わった分を替える
+  const fetchStates = shallowRef(new Map<string, FetchState>())
+  let statesRead = 0
+  watch(
+    () => [...tracks.value.keys()],
+    async (ids) => {
+      const read = ++statesRead
+      let states: FetchState[]
+      try {
+        states = await blobs.value.states(ids.map(blobOf))
+      } catch {
+        return
+      }
+      if (read === statesRead) {
+        fetchStates.value = new Map(ids.map((id, i) => [id, states[i] ?? null]))
+      }
+    },
+    { immediate: true }
+  )
+  const stopListening = (() => {
+    try {
+      return blobs.value.addEventListener('changed', ({ detail }) => {
+        const next = new Map(fetchStates.value)
+        for (const { blob, state } of detail.blobs) {
+          const id = trackIdOf(blob)
+          if (next.has(id)) {
+            next.set(id, state)
+          }
+        }
+        fetchStates.value = next
+      })
+    } catch {
+      return null
+    }
+  })()
+  onScopeDispose(() => stopListening?.abort())
+  const isStored = (trackId: string) =>
+    fetchStates.value.get(trackId)?.status === 'stored'
+  player.setAvailability(isStored)
+
   /** 開いているリストの行 (検索の前) */
   const rows = computed<Row[]>(() => {
     const rating = (trackId: string) => ratings.value.get(trackId) ?? 0
+    const fetch = (trackId: string) => fetchStates.value.get(trackId) ?? null
     if (listId.value === allTracks) {
       return [...tracks.value.values()].map((track) => ({
         key: track.id,
         itemId: null,
         track,
         rating: rating(track.id),
+        fetch: fetch(track.id),
       }))
     }
     return currentItems.value.flatMap(({ id, trackId }) => {
       const track = tracks.value.get(trackId)
       return track
-        ? [{ key: id, itemId: id, track, rating: rating(trackId) }]
+        ? [
+            {
+              key: id,
+              itemId: id,
+              track,
+              rating: rating(trackId),
+              fetch: fetch(trackId),
+            },
+          ]
         : []
     })
   })
@@ -163,7 +226,10 @@ export function useMusic() {
       void player.resume()
       return
     }
-    const first = visibleRows.value[0]
+    // 手元にある最初の曲から (無ければ先頭の曲を、取ってから鳴らす)
+    const first =
+      visibleRows.value.find(({ track }) => isStored(track.id)) ??
+      visibleRows.value[0]
     if (first) {
       playRow(first)
     }
@@ -243,6 +309,23 @@ export function useMusic() {
       }))
     )
   }
+
+  /**
+   * 曲の中身をこの端末に取る (選んで取る・リストの曲を全部取る)。頼んだことは file プラグインの端末の部分が持ち、
+   * 取れたら一覧の印が変わる。頼んで取るので、従量制の回線でも取る
+   */
+  async function fetchTracks(trackIds: readonly string[]) {
+    const wanted = [...new Set(trackIds)].filter((id) => !isStored(id))
+    if (wanted.length > 0) {
+      await plugins.value.file.device.fetch(wanted.map(blobOf), {
+        allowMetered: true,
+      })
+    }
+  }
+  /** 開いているリスト (検索で絞った行) の、手元に無い曲の数 */
+  const missing = computed(
+    () => visibleRows.value.filter(({ track }) => !isStored(track.id)).length
+  )
 
   async function rate(track: string, rating: number) {
     await music().operator.rate(
@@ -336,6 +419,8 @@ export function useMusic() {
     addToPlaylist,
     shuffle,
     rate,
+    fetchTracks,
+    missing,
     importing,
     lastImport,
     importTransfer,

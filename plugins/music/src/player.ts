@@ -50,6 +50,8 @@ let url: string | null = null
 let opening: AbortController | null = null
 let blobs: Blobs | null = null
 let frame: number | null = null
+/** 曲の中身が手元にあるか (画面が渡す。次へ進むときに、手元に無い曲を飛ばす) */
+let isAvailable: (trackId: string) => boolean = () => true
 
 function element(): HTMLAudioElement {
   if (audio) {
@@ -209,15 +211,33 @@ async function seek(seconds: number) {
   updatePositionState()
 }
 
-/** 列の中で delta 個先の曲へ (端から反対の端へ回る) */
+/**
+ * 列の中で delta 個先の曲へ (端から反対の端へ回る)。中身が手元に無い曲は飛ばす (取るのを待たない)。
+ * 手元にある曲が 1 つも無ければ止める
+ */
 async function skip(delta: number) {
   const { queue } = state
   if (queue.length === 0 || !blobs) {
     return
   }
   const index = queue.findIndex(({ key }) => key === state.current)
-  const next = queue[(index + delta + queue.length) % queue.length]!
-  await play(next, blobs)
+  const step = delta < 0 ? -1 : 1
+  let position = index < 0 && step < 0 ? 0 : index
+  let remaining = Math.abs(delta)
+  for (let tried = 0; tried < queue.length; tried++) {
+    position = (position + step + queue.length) % queue.length
+    const entry = queue[position]!
+    if (isAvailable(entry.track.id) && --remaining === 0) {
+      await play(entry, blobs)
+      return
+    }
+  }
+  stop()
+}
+
+/** 中身が手元にあるかを答える関数を渡す */
+function setAvailability(available: (trackId: string) => boolean) {
+  isAvailable = available
 }
 
 function setVolume(volume: number) {
@@ -307,6 +327,7 @@ export const player = {
   stop,
   seek,
   skip,
+  setAvailability,
   setVolume,
   setLoop,
 }
